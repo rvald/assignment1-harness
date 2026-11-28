@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from concurrent.futures import ThreadPoolExecutor
 
 # pyrefly: ignore[missing-import]
@@ -9,6 +10,7 @@ import pytest
 
 from cs329z_hw1.llm import ScriptedLM
 from cs329z_hw1 import adapters
+from cs329z_hw1.pipelines.priority import build_messages, validate_email
 from tests.conftest import eval_slice
 from tests.helpers import load_fixture
 from tests.thresholds import PRIORITY_MIN_ACCURACY
@@ -99,6 +101,75 @@ def test_email_is_not_modified():
     # pyrefly: ignore[bad-argument-type]
     adapters.run_priority(email, ScriptedLM(["normal"], repeat_last=True))
     assert email == before, "run_priority should not change the email dict it is given."
+
+
+# -------------------------------------------------------- validate_email ---
+# Each case starts from a valid email and changes one thing, so a failure
+# points at that one change.
+
+VALID = EMAILS[0]
+BLANK_SUBJECT = EMAILS[1]
+
+
+def without(email, key):
+    return {k: v for k, v in email.items() if k != key}
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        VALID,
+        BLANK_SUBJECT,  # the body alone is enough to classify
+        dict(VALID, body="  \n "),  # the subject alone is enough too
+        dict(VALID, subject="", body="x"),  # smallest non-blank content
+        dict(VALID, to=[]),  # BCC or mailing-list mail
+        dict(VALID, reply_to="em-00001"),
+        dict(VALID, labels=["x"]),  # extra keys are ignored, not rejected
+    ],
+    ids=["full", "blank_subject", "blank_body", "one_char_body", "empty_to", "reply_to_str", "extra_key"],
+)
+def test_validate_accepts_classifiable_email(email):
+    problem = validate_email(email)
+    assert problem is None, f"validate_email rejected a classifiable email: {problem!r}"
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        None,
+        [],
+        "an email",
+        without(VALID, "body"),
+        without(VALID, "from"),  # "from" is a keyword, so Email cannot declare it
+        dict(VALID, subject=None),  # None is valid only for reply_to
+        dict(VALID, to="sam.lee@cardinal.example"),
+        dict(VALID, to=[None]),
+        dict(VALID, subject="", body=""),
+        dict(VALID, subject="  ", body="\n\t"),  # blank means empty after strip()
+    ],
+    ids=[
+        "none", "list", "str", "missing_body", "missing_from",
+        "subject_none", "to_str", "to_has_none", "both_empty", "both_whitespace",
+    ],
+)
+def test_validate_rejects_with_reason(email):
+    problem = validate_email(email)
+    assert isinstance(problem, str) and problem.strip(), (
+        f"validate_email should return a non-empty reason for {email!r}; got {problem!r}."
+    )
+
+
+def test_validate_does_not_modify_email():
+    email = copy.deepcopy(VALID)
+    validate_email(email)
+    assert email == VALID, "validate_email should not change the email dict it is given."
+
+
+@pytest.mark.parametrize("email", [VALID, BLANK_SUBJECT, dict(VALID, to=[])], ids=["full", "blank_subject", "empty_to"])
+def test_valid_email_can_be_built(email):
+    """Any email validate_email accepts, build_messages must accept."""
+    assert validate_email(email) is None
+    build_messages(email)
 
 
 # ------------------------------------------------------------------ live ---
