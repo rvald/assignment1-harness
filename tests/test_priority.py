@@ -142,6 +142,7 @@ def test_validate_accepts_classifiable_email(email):
         without(VALID, "body"),
         without(VALID, "from"),  # "from" is a keyword, so Email cannot declare it
         dict(VALID, subject=None),  # None is valid only for reply_to
+        dict(VALID, reply_to=123),  # reply_to must be a str or None
         dict(VALID, to="sam.lee@cardinal.example"),
         dict(VALID, to=[None]),
         dict(VALID, subject="", body=""),
@@ -149,7 +150,7 @@ def test_validate_accepts_classifiable_email(email):
     ],
     ids=[
         "none", "list", "str", "missing_body", "missing_from",
-        "subject_none", "to_str", "to_has_none", "both_empty", "both_whitespace",
+        "subject_none", "reply_to_int", "to_str", "to_has_none", "both_empty", "both_whitespace",
     ],
 )
 def test_validate_rejects_with_reason(email):
