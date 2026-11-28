@@ -75,6 +75,7 @@ def show_priority(args) -> None:
             print(f"{email_id}: no such email")
             continue
         result = adapters.run_priority(email, lm)
+        # pyrefly: ignore[bad-argument-type]
         print(_email_header(email))
         body = " ".join(email["body"].split())
         print(f"  {paint('body:', 'dim')} {body[:300]}{'...' if len(body) > 300 else ''}")
@@ -159,6 +160,7 @@ def show_email_qa(args) -> None:
         return hits
 
     print(f"{paint('Question:', 'bold')} {args.question}\n")
+    # pyrefly: ignore[bad-argument-type]
     result = adapters.run_email_qa(args.question, search, lm)
     print(f"\n{paint('Answer:', 'bold')} {result['answer'] if result['answer'] is not None else paint('(none found)', 'dim')}")
     print(paint("Support:", "bold"))

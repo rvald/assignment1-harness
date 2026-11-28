@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from typing import Optional, Sequence
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.types import AgentConfig, AgentResult, Approval, ToolCall
@@ -83,10 +84,12 @@ def call(name: str, **args) -> dict:
 def make_session(lm, user, mode="confirm", **config):
     fx = make_fixture_tools()
     config.setdefault("aux_lm", AUX)
+    # pyrefly: ignore[bad-argument-type]
     session = adapters.run_agent_session(lm, fx.tools, AgentConfig(mode=mode, user=user, **config))
     return session, fx
 
 
+# pyrefly: ignore[bad-return]
 def send(session, message: str) -> AgentResult:
     try:
         return session.send(message)

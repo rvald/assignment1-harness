@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import re
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.types import AgentConfig, AgentResult, Approval, ToolCall
@@ -71,6 +72,7 @@ def make_session(lm, workspace, **config):
     return adapters.run_agent_session(lm, None, AgentConfig(workspace=workspace, **config))
 
 
+# pyrefly: ignore[bad-return]
 def send(session, message: str) -> AgentResult:
     try:
         return session.send(message)

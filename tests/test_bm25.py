@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import time
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1 import adapters

@@ -10,6 +10,7 @@ runs, so the tests can tell whether the registry executed a call.
 
 from __future__ import annotations
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.types import ToolResult, ToolSpec
@@ -32,6 +33,7 @@ def execute(registry, name, args) -> ToolResult:
             "execute must return a ToolResult for every input and never raise.",
             pytrace=False,
         )
+    # pyrefly: ignore[unbound-name]
     assert isinstance(result, ToolResult), (
         f"execute({name!r}, {args!r}) must return a cs329z_hw1.types.ToolResult, "
         f"got {type(result).__name__}: {result!r}"
@@ -175,6 +177,7 @@ def validate(registry, name, args):
             "validate must return a ToolResult or None and never raise.",
             pytrace=False,
         )
+    # pyrefly: ignore[unbound-name]
     assert result is None or isinstance(result, ToolResult), (
         f"validate({name!r}, {args!r}) must return None or a ToolResult, got {result!r}"
     )

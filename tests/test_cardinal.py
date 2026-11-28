@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1 import data

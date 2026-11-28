@@ -96,6 +96,7 @@ class Job:
     ``kill``."""
 
     def __init__(self) -> None:
+        # pyrefly: ignore[missing-attribute]
         k32 = ctypes.WinDLL("kernel32", use_last_error=True)  # only exists on Windows
         k32.CreateJobObjectW.restype = ctypes.c_void_p
         k32.SetInformationJobObject.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
@@ -105,17 +106,20 @@ class Job:
         self._k32 = k32
         self._handle = k32.CreateJobObjectW(None, None)
         if not self._handle:
+            # pyrefly: ignore[missing-attribute]
             raise ctypes.WinError(ctypes.get_last_error())
         limits = _ExtendedLimits()
         limits.BasicLimitInformation.LimitFlags = _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         if not k32.SetInformationJobObject(
             self._handle, _JobObjectExtendedLimitInformation, ctypes.byref(limits), ctypes.sizeof(limits)
         ):
+            # pyrefly: ignore[missing-attribute]
             raise ctypes.WinError(ctypes.get_last_error())
 
     def add(self, proc) -> None:
         """Put a ``subprocess.Popen`` process into the job."""
         if not self._k32.AssignProcessToJobObject(self._handle, int(proc._handle)):
+            # pyrefly: ignore[missing-attribute]
             raise ctypes.WinError(ctypes.get_last_error())
 
     def kill(self) -> None:

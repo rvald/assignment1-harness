@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.llm import ScriptedLM
@@ -55,6 +56,7 @@ def send_script(i: int) -> list:
     ]
 
 
+# pyrefly: ignore[bad-return]
 def send(session, message: str) -> AgentResult:
     try:
         return session.send(message)
@@ -140,6 +142,7 @@ def test_transcript_keeps_every_event(scripted, canned_aux):
     assert n_calls == n_results == 4 * SENDS, (
         f"expected {4 * SENDS} tool_call and {4 * SENDS} tool_result events, got {n_calls} and {n_results}"
     )
+    # pyrefly: ignore[bad-argument-type]
     assert transcript[: len(snapshot)] == snapshot, (
         "events that were in the transcript after the third send changed later. "
         "Compaction must not edit or remove transcript events."

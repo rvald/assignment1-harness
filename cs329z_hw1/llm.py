@@ -160,6 +160,7 @@ def _cache_dir() -> Path:
 
 def _load_env() -> None:
     try:
+        # pyrefly: ignore[missing-import]
         from dotenv import load_dotenv
     except ImportError:  # pragma: no cover
         return
@@ -351,6 +352,7 @@ class LM:
 
     def _complete(self, messages: list[Message]) -> tuple[str, dict]:
         if self._client is None:
+            # pyrefly: ignore[missing-import]
             from openai import OpenAI
 
             key = os.environ.get("OPENROUTER_API_KEY")

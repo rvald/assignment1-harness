@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.llm import ScriptedLM
@@ -85,6 +86,7 @@ def check_shape(result, search: FakeSearch, context: str) -> None:
 def test_hop_budget_and_shape_for_any_reply(name):
     search = FakeSearch()
     lm = ScriptedLM([REPLIES[name]], repeat_last=True)
+    # pyrefly: ignore[bad-argument-type]
     result = adapters.run_email_qa("Which room did the budget review move to?", search, lm)
     context = f"Every model call was answered with the {name!r} scripted reply."
     assert len(search.queries) <= HOP_BUDGET, (
@@ -97,6 +99,7 @@ def test_hop_budget_and_shape_for_any_reply(name):
 def test_search_returns_nothing(name):
     search = FakeSearch(empty=True)
     lm = ScriptedLM([REPLIES[name]], repeat_last=True)
+    # pyrefly: ignore[bad-argument-type]
     result = adapters.run_email_qa("Which room did the budget review move to?", search, lm)
     context = f"search() returned no emails and the model replied with the {name!r} scripted reply."
     assert len(search.queries) <= HOP_BUDGET, (
@@ -132,6 +135,7 @@ def live_answers(archive, lm) -> list[tuple[dict, dict]]:
         search = make_search(archive)
         with ThreadPoolExecutor(max_workers=8) as pool:
             results = list(
+                # pyrefly: ignore[bad-argument-type]
                 pool.map(lambda item: adapters.run_email_qa(item["question"], search, lm), items)
             )
         _cache["answers"] = list(zip(items, results))

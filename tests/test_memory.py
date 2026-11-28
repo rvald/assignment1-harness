@@ -18,6 +18,7 @@ way separate program runs would create them.
 
 from __future__ import annotations
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.types import AgentConfig, AgentResult
@@ -53,6 +54,7 @@ def make_session(lm, memory_dir, **config):
     return adapters.run_agent_session(lm, fx.tools, AgentConfig(memory_dir=memory_dir, **config))
 
 
+# pyrefly: ignore[bad-return]
 def send(session, message: str) -> AgentResult:
     try:
         return session.send(message)

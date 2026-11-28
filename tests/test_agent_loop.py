@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.llm import ScriptExhausted
@@ -86,6 +87,7 @@ def send(session, message: str) -> AgentResult:
             "send must return an AgentResult and not raise.",
             pytrace=False,
         )
+    # pyrefly: ignore[unbound-name]
     assert isinstance(result, AgentResult), (
         f"send must return a cs329z_hw1.types.AgentResult, got {type(result).__name__}"
     )

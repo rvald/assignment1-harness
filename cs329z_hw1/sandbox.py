@@ -256,6 +256,7 @@ def _jail_argv(workspace: Path) -> list[str]:
         )
         return ["/usr/bin/sandbox-exec", "-p", profile]
     if sys.platform == "linux" and shutil.which("bwrap"):
+        # pyrefly: ignore[bad-return]
         return [
             shutil.which("bwrap"), "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
             "--tmpfs", home, "--tmpfs", repo, "--ro-bind", py, py, "--ro-bind", bin_dir, bin_dir,
@@ -274,6 +275,7 @@ def jail() -> str:
         return "none"
     argv = _jail_argv(_state_dir())
     try:
+        # pyrefly: ignore[no-matching-overload]
         if argv and subprocess.run([*argv, _SHELL, "-c", "true"], capture_output=True, timeout=10).returncode == 0:
             return Path(argv[0]).name
     except (OSError, subprocess.SubprocessError):
@@ -317,6 +319,7 @@ def run_terminal(cmd: str, *, workspace: str | Path | None = None, timeout: floa
     proc = subprocess.Popen(
         argv, cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         start_new_session=not _WINDOWS,  # new session = own process group
+        # pyrefly: ignore[missing-attribute]
         creationflags=subprocess.CREATE_NO_WINDOW if _WINDOWS else 0,
     )  # fmt: skip
     if job:

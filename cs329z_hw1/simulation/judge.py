@@ -119,6 +119,7 @@ def excerpts(content: str, terms: list[str]) -> list[str]:
     return [" ".join(content[start:end].split()) for start, end in sorted(found)]
 
 
+# pyrefly: ignore[bad-function-definition]
 def render_tool_activity(transcript: list[dict], terms: list[str] = ()) -> str:
     calls = tool_calls(transcript)
     if not calls:

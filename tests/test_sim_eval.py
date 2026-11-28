@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.llm import ScriptedLM

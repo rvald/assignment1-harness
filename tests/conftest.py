@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.llm import LM, ScriptedLM, _load_env

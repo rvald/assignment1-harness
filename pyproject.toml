@@ -24,3 +24,9 @@ addopts = "-m 'not live' -q"
 markers = [
     "live: makes real LLM calls (run with `uv run pytest -m live`)",
 ]
+
+[tool.pyrefly]
+project-includes = [
+    "**/*.py*",
+    "**/*.ipynb",
+]

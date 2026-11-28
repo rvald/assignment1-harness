@@ -98,6 +98,7 @@ def build_config(persona: Persona, user: PersonaUser, memory_dir: Path, workspac
         token_budget=EVAL_TOKEN_BUDGET,
         context_budget=EVAL_CONTEXT_BUDGET,
         memory_dir=memory_dir,
+        # pyrefly: ignore[bad-argument-type]
         mode=persona.mode,
         user=user,
         deny_rules=tuple(persona.deny_rules),
@@ -158,6 +159,7 @@ def converse(
                     if kind != "message":
                         session_record.ending = kind
                         break
+                    # pyrefly: ignore[missing-attribute]
                     result = session.send(message)
                     user.hear(result.text, result.status)
             except (NotImplementedError, BudgetExceeded):

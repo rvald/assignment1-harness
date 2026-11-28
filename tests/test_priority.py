@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.llm import ScriptedLM
@@ -91,8 +92,11 @@ def test_contract_holds_for_any_reply(name, email):
 
 
 def test_email_is_not_modified():
+    # pyrefly: ignore[bad-argument-type]
     email = dict(EMAILS[0], to=list(EMAILS[0]["to"]))
+    # pyrefly: ignore[bad-argument-type]
     before = dict(email, to=list(email["to"]))
+    # pyrefly: ignore[bad-argument-type]
     adapters.run_priority(email, ScriptedLM(["normal"], repeat_last=True))
     assert email == before, "run_priority should not change the email dict it is given."
 

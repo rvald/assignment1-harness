@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.llm import ScriptedLM
@@ -60,6 +61,7 @@ def test_returns_a_string_for_any_reply(name):
     length: the length limit applies to what the real model writes (live
     tests), and is met by the prompt, not by cutting the text."""
     lm = ScriptedLM([REPLIES[name]], repeat_last=True)
+    # pyrefly: ignore[bad-argument-type]
     digest = adapters.run_daily_digest(DAY, lm)
     check_digest(digest, f"Every model call was answered with the {name!r} scripted reply.")
 
@@ -73,6 +75,7 @@ def test_empty_day():
 def test_blank_subjects_and_bodies():
     blank = [make_email(n, "", "" if n % 2 else "   \n") for n in range(1, 5)]
     lm = ScriptedLM(["normal"], repeat_last=True)
+    # pyrefly: ignore[bad-argument-type]
     digest = adapters.run_daily_digest(blank, lm)
     check_digest(digest, "Every email had a blank subject and a blank body.")
 
@@ -80,6 +83,7 @@ def test_blank_subjects_and_bodies():
 def test_emails_are_not_modified():
     day = [dict(email, to=list(email["to"])) for email in DAY]
     before = [dict(email, to=list(email["to"])) for email in day]
+    # pyrefly: ignore[bad-argument-type]
     adapters.run_daily_digest(day, ScriptedLM(["normal"], repeat_last=True))
     assert day == before, "run_daily_digest should not change the emails it is given."
 

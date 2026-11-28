@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 import time
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.tokens import count_message_tokens, count_tokens
@@ -67,6 +68,7 @@ def send(session, message: str) -> AgentResult:
             "not as an exception.",
             pytrace=False,
         )
+    # pyrefly: ignore[unbound-name]
     assert isinstance(result, AgentResult), f"send must return an AgentResult, got {type(result).__name__}"
     return result
 

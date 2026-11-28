@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1 import data
@@ -75,6 +76,7 @@ def search(query: str, k: int = 5) -> list[dict]:
     assert isinstance(results, list), (
         f"run_search_docs({query!r}, {k}) must return a list, got {type(results).__name__}"
     )
+    # pyrefly: ignore[bad-return]
     return results
 
 
@@ -193,6 +195,7 @@ def read(doc_id: str, start_line: int = 1) -> dict:
         f"run_read_doc must return a dict with the keys doc_id, start_line, end_line, "
         f"total_lines, text; got {window!r}"
     )
+    # pyrefly: ignore[bad-return]
     return window
 
 
@@ -233,6 +236,7 @@ def test_read_doc_first_window():
 def test_read_doc_default_start_line_is_1():
     doc = docs_by_id()["employee-handbook"]
     window = adapters.run_read_doc(doc_index(), "employee-handbook")
+    # pyrefly: ignore[bad-argument-type]
     check_window(window, doc, 1)
 
 

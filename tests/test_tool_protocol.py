@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import json
 
+# pyrefly: ignore[missing-import]
 import jsonschema
+# pyrefly: ignore[missing-import]
 import pytest
 
 from cs329z_hw1.types import ParsedResponse, ToolCall
@@ -34,6 +36,7 @@ def parse(reply: str) -> ParsedResponse:
             f"The reply was:\n{reply!r}",
             pytrace=False,
         )
+    # pyrefly: ignore[unbound-name]
     assert isinstance(parsed, ParsedResponse), (
         f"run_parse_response must return a cs329z_hw1.types.ParsedResponse, "
         f"got {type(parsed).__name__}"
