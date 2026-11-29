@@ -183,8 +183,10 @@ def test_validate_does_not_modify_email():
 # partition on extra keys: none, some
 # partition on subject/body text: contains { } %, does not  (glass box)
 #
-# Each case covers several subdomains, and test_build_messages checks the
-# whole contract for it, one helper per clause.
+# VALID covers one subdomain of every partition. Each other case changes one
+# thing from VALID to cover one more subdomain, so a failure points at that
+# one change. test_build_messages checks the whole contract for each case,
+# one helper per clause.
 
 LABELS = ("urgent", "normal", "ignore")
 
@@ -252,22 +254,32 @@ def check_deterministic(email, messages):
 @pytest.mark.parametrize(
     "email",
     [
-        dict(VALID, subject="Forecast {0} due at 5pm, 100% {required}", body="", to=[], reply_to=None),
-        dict(VALID, subject="", to=["sam.lee@cardinal.example"], reply_to="", labels=["work"]),
-        dict(
-            VALID,
-            subject=" \t\n",
-            body="Totals: {category} at 50% of {}.\n\nPlease review.",
-            to=["sam.lee@cardinal.example", "kim.wu@cardinal.example", "ops@cardinal.example"],
-            reply_to="em-00001",
-        ),
-        dict(VALID, body="  \n ", to=["sam.lee@cardinal.example", "kim.wu@cardinal.example"], labels=["work"]),
+        VALID,  # subject and body non-blank, one recipient, reply_to None, no extra keys
+        dict(VALID, subject=""),
+        dict(VALID, subject=" \t\n"),
+        dict(VALID, subject="Forecast {0} due at 5pm, 100% {required}"),
+        dict(VALID, body=""),
+        dict(VALID, body="  \n "),
+        dict(VALID, body="Totals: {category} at 50% of {}.\n\nPlease review."),
+        dict(VALID, to=[]),
+        dict(VALID, to=["sam.lee@cardinal.example", "kim.wu@cardinal.example", "ops@cardinal.example"]),
+        dict(VALID, reply_to=""),
+        dict(VALID, reply_to="em-00001"),
+        dict(VALID, labels=["work"]),
     ],
     ids=[
-        "covers subject non-blank with format chars, body empty, to empty, reply_to None, no extra keys",
-        "covers subject empty, body non-blank, to one, reply_to empty str, extra keys",
-        "covers subject whitespace, body with format chars, to many, reply_to str, no extra keys",
-        "covers subject non-blank, body whitespace, to many, reply_to None, extra keys",
+        "full",
+        "subject_empty",
+        "subject_whitespace",
+        "subject_format_chars",
+        "body_empty",
+        "body_whitespace",
+        "body_format_chars",
+        "to_empty",
+        "to_many",
+        "reply_to_empty_str",
+        "reply_to_str",
+        "extra_key",
     ],
 )
 def test_build_messages(email):
