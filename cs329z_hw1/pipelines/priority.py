@@ -54,6 +54,10 @@ def build_messages(email: Email) -> list[Message]:
     The system message holds the task instructions and is the same for every
     email. The user message holds the email itself.
 
+    Pure and total: makes no model call, does no I/O, does not modify
+    ``email``, gives equal messages for equal emails, and never raises for
+    an email that meets the precondition.
+
     Only ``from``, ``to``, ``date``, ``subject``, ``body`` and whether
     ``reply_to`` is None affect the output. ``id``, ``thread_id``, the value
     of a non-None ``reply_to`` and extra keys are ignored.
