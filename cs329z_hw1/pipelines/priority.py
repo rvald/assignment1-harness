@@ -11,12 +11,22 @@ _REQUIRED_KEYS = _STR_FIELDS + ("reply_to", "to")
 
 
 def validate_email(email: object) -> Optional[str]:
-    """Return None if ``email`` can be classified, else a non-empty reason.
+    """Checks that an email can be classified before any model call.
 
-    Valid means: a dict with every Email key, each of its declared type, and
-    a subject or body with non-whitespace text. An empty subject, an empty
-    ``to``, a None ``reply_to`` and extra keys are all valid. Accepts any
-    value, never raises, and does not modify ``email``.
+    Never raises, does not modify ``email`` and calls no model. Returning
+    None guarantees the precondition of ``build_messages``.
+
+    Args:
+        email: The value to check. May be anything, including None or a
+            malformed dict.
+
+    Returns:
+        None if ``email`` is a dict with every Email key, each of its
+        declared type, and a ``subject`` or ``body`` with non-whitespace
+        text. An empty subject, an empty ``to``, a None ``reply_to`` and
+        extra keys are valid.
+
+        Otherwise, a non-empty str saying why it is invalid.
     """
     if not isinstance(email, dict):
         return f"email must be a dict, got {type(email).__name__}"
@@ -39,9 +49,37 @@ def validate_email(email: object) -> Optional[str]:
 
 
 def build_messages(email: Email) -> list[Message]:
-    """Build the classification prompt for an email that passed validate_email.
+    """Builds the messages for one priority-classification call to the model.
 
-    Pure: no model call, does not modify ``email``, same email gives the same
-    messages.
+    The system message holds the task instructions and is the same for every
+    email. The user message holds the email itself.
+
+    Only ``from``, ``to``, ``date``, ``subject``, ``body`` and whether
+    ``reply_to`` is None affect the output. ``id``, ``thread_id``, the value
+    of a non-None ``reply_to`` and extra keys are ignored.
+
+    Args:
+        email: An email for which ``validate_email`` returned None. This
+            function does not check it again; the result for any other
+            input is undefined.
+
+    Returns:
+        A new list of exactly two messages, ``[system, user]``. Each is a
+        dict with exactly the keys ``role`` and ``content``, where
+        ``content`` is a str with non-whitespace text.
+
+        The system message tells the model to choose exactly one of
+        ``urgent``, ``normal`` or ``ignore``, and to reply with only a JSON
+        object with the keys ``"category"`` and ``"reason"``.
+
+        The user message contains:
+
+        * ``from`` and ``date``, unchanged.
+        * Every address in ``to``, or a non-empty placeholder if ``to`` is
+          empty.
+        * ``subject`` and ``body``, unchanged and in full, each replaced by
+          a non-empty placeholder if it is blank (empty after ``strip()``).
+        * Whether the email is a reply. Emails that differ only in
+          ``reply_to`` being None or a str give different user messages.
     """
     raise NotImplementedError
