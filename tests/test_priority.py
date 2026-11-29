@@ -10,7 +10,13 @@ import pytest
 
 from cs329z_hw1.llm import ScriptedLM
 from cs329z_hw1 import adapters
-from cs329z_hw1.pipelines.priority import build_messages, validate_email
+from cs329z_hw1.pipelines.priority import (
+    NO_BODY,
+    NO_RECIPIENTS,
+    NO_SUBJECT,
+    build_messages,
+    validate_email,
+)
 from tests.conftest import eval_slice
 from tests.helpers import load_fixture
 from tests.thresholds import PRIORITY_MIN_ACCURACY
@@ -166,11 +172,117 @@ def test_validate_does_not_modify_email():
     assert email == VALID, "validate_email should not change the email dict it is given."
 
 
-@pytest.mark.parametrize("email", [VALID, BLANK_SUBJECT, dict(VALID, to=[])], ids=["full", "blank_subject", "empty_to"])
-def test_valid_email_can_be_built(email):
-    """Any email validate_email accepts, build_messages must accept."""
-    assert validate_email(email) is None
-    build_messages(email)
+# -------------------------------------------------------- build_messages ---
+# Testing strategy
+#
+# partition on subject: "", only whitespace, non-blank
+# partition on body: "", only whitespace, non-blank
+#   (precondition: subject and body are not both blank)
+# partition on to: length 0, length 1, length > 1
+# partition on reply_to: None, "", non-empty str
+# partition on extra keys: none, some
+# partition on subject/body text: contains { } %, does not  (glass box)
+#
+# Each case covers several subdomains, and test_build_messages checks the
+# whole contract for it, one helper per clause.
+
+LABELS = ("urgent", "normal", "ignore")
+
+
+def check_shape(messages):
+    """[system, user], each with exactly role and non-blank str content.
+    Returns the system and user contents."""
+    assert isinstance(messages, list) and len(messages) == 2, f"expected [system, user], got {messages!r}"
+    for message, role in zip(messages, ("system", "user")):
+        assert isinstance(message, dict) and set(message) == {"role", "content"}, f"bad message {message!r}"
+        assert message["role"] == role, f"expected role {role!r}, got {message['role']!r}"
+        assert isinstance(message["content"], str) and message["content"].strip(), f"blank {role} content"
+    return messages[0]["content"], messages[1]["content"]
+
+
+def check_system(system):
+    """Names the labels, asks for JSON with category and reason, and is the
+    same for every email."""
+    for label in LABELS:
+        assert label in system, f"system message should name the label {label!r}"
+    assert "json" in system.lower(), "system message should ask for a JSON reply"
+    assert "category" in system and "reason" in system, "system message should name the keys category and reason"
+    assert system == build_messages(VALID)[0]["content"], "system message should not depend on the email"
+
+
+def check_user_contains_email(user, email):
+    """from, date, every recipient, subject and body unchanged, or the
+    placeholder for an empty to or a blank subject or body."""
+    assert email["from"] in user and email["date"] in user, "user message should contain from and date unchanged"
+    if email["to"]:
+        for address in email["to"]:
+            assert address in user, f"user message should contain recipient {address!r}"
+    else:
+        assert NO_RECIPIENTS.strip() and NO_RECIPIENTS in user, "user message should contain NO_RECIPIENTS"
+    for field, placeholder in (("subject", NO_SUBJECT), ("body", NO_BODY)):
+        if email[field].strip():
+            assert email[field] in user, f"user message should contain {field} unchanged and in full"
+        else:
+            assert placeholder.strip() and placeholder in user, f"user message should contain the {field} placeholder"
+
+
+def check_reply_status_matters(email, user):
+    """Flipping reply_to between None and a str changes the user message."""
+    flipped = dict(email, reply_to="em-00001" if email["reply_to"] is None else None)
+    assert build_messages(flipped)[1]["content"] != user, "reply_to None vs str should change the user message"
+
+
+def check_ignored_fields(email, messages):
+    """id, thread_id, the value of a str reply_to and extra keys do not
+    change the output."""
+    ignored = [dict(email, id="em-99999"), dict(email, thread_id="th-99999"), dict(email, x_extra=["x"])]
+    if email["reply_to"] is not None:
+        ignored.append(dict(email, reply_to=email["reply_to"] + "-other"))
+    for variant in ignored:
+        assert build_messages(variant) == messages, "ignored fields should not change the output"
+
+
+def check_deterministic(email, messages):
+    """An equal email gives equal messages, in new objects."""
+    again = build_messages(copy.deepcopy(email))
+    assert again == messages, "build_messages should be deterministic"
+    assert again is not messages and all(a is not b for a, b in zip(again, messages)), "each call should return new objects"
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        dict(VALID, subject="Forecast {0} due at 5pm, 100% {required}", body="", to=[], reply_to=None),
+        dict(VALID, subject="", to=["sam.lee@cardinal.example"], reply_to="", labels=["work"]),
+        dict(
+            VALID,
+            subject=" \t\n",
+            body="Totals: {category} at 50% of {}.\n\nPlease review.",
+            to=["sam.lee@cardinal.example", "kim.wu@cardinal.example", "ops@cardinal.example"],
+            reply_to="em-00001",
+        ),
+        dict(VALID, body="  \n ", to=["sam.lee@cardinal.example", "kim.wu@cardinal.example"], labels=["work"]),
+    ],
+    ids=[
+        "covers subject non-blank with format chars, body empty, to empty, reply_to None, no extra keys",
+        "covers subject empty, body non-blank, to one, reply_to empty str, extra keys",
+        "covers subject whitespace, body with format chars, to many, reply_to str, no extra keys",
+        "covers subject non-blank, body whitespace, to many, reply_to None, extra keys",
+    ],
+)
+def test_build_messages(email):
+    assert validate_email(email) is None, "test case must satisfy the precondition"
+    before = copy.deepcopy(email)
+
+    messages = build_messages(email)
+
+    assert email == before, "build_messages should not change the email dict it is given."
+    system, user = check_shape(messages)
+    check_system(system)
+    check_user_contains_email(user, email)
+    check_reply_status_matters(email, user)
+    check_ignored_fields(email, messages)
+    check_deterministic(email, messages)
 
 
 # ------------------------------------------------------------------ live ---

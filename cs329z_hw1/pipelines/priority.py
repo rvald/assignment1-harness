@@ -9,6 +9,11 @@ from cs329z_hw1.types import Email, Message
 _STR_FIELDS = ("id", "thread_id", "from", "date", "subject", "body")
 _REQUIRED_KEYS = _STR_FIELDS + ("reply_to", "to")
 
+# Shown in the user message in place of a field that has nothing in it.
+NO_RECIPIENTS = "(no recipients)"
+NO_SUBJECT = "(no subject)"
+NO_BODY = "(no body)"
+
 
 def validate_email(email: object) -> Optional[str]:
     """Checks that an email can be classified before any model call.
@@ -79,10 +84,9 @@ def build_messages(email: Email) -> list[Message]:
         The user message contains:
 
         * ``from`` and ``date``, unchanged.
-        * Every address in ``to``, or a non-empty placeholder if ``to`` is
-          empty.
-        * ``subject`` and ``body``, unchanged and in full, each replaced by
-          a non-empty placeholder if it is blank (empty after ``strip()``).
+        * Every address in ``to``, or ``NO_RECIPIENTS`` if ``to`` is empty.
+        * ``subject`` and ``body``, unchanged and in full, replaced by
+          ``NO_SUBJECT`` or ``NO_BODY`` if blank (empty after ``strip()``).
         * Whether the email is a reply. Emails that differ only in
           ``reply_to`` being None or a str give different user messages.
     """
