@@ -435,7 +435,9 @@ def test_parse_reply(text, category, reason):
 # states a label if parse_reply gives a label for it. If some reply states a
 # label, the result equals parse_reply of such a reply; otherwise the category
 # is "unknown". Whether a second call happens is not promised, so each case
-# states a category only where it holds either way, and None otherwise.
+# states a category only where it holds either way, and None otherwise; every
+# case also checks that a label stated by any reply the model returned is not
+# ignored.
 #
 # partition on email: accepted by validate_email, a dict validate_email rejects, not a dict
 # partition on the first call: none made, returns a str, raises OutputTruncated, raises another Exception
@@ -482,6 +484,14 @@ def check_distinct_messages(lm):
     for i, first in enumerate(lm.calls):
         for j in range(i + 1, len(lm.calls)):
             assert lm.calls[j] != first, f"model calls {i} and {j} sent equal messages"
+
+
+def check_label_rule(lm, result):
+    """If some reply the model returned states a label, the result equals
+    parse_reply of such a reply."""
+    stated = [parse_reply(r) for r in lm.replies if parse_reply(r)["category"] != "unknown"]
+    if stated:
+        assert result in stated, f"the replies {lm.replies!r} state a label, but the result is {result!r}"
 
 
 def check_email_unchanged(email, before):
@@ -533,6 +543,7 @@ def test_classify(email, script, called, category, reason):
     check_distinct_messages(lm)
     check_category(result, category)
     check_reason(result, reason)
+    check_label_rule(lm, result)
     check_email_unchanged(email, before)
     check_repeatable(before, script, lm, result)
 
