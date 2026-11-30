@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Optional, cast
 
 from cs329z_hw1.types import Email, Message
@@ -17,6 +18,11 @@ LABELS = ("urgent", "normal", "ignore")
 NO_RECIPIENTS = "(no recipients)"
 NO_SUBJECT = "(no subject)"
 NO_BODY = "(no body)"
+
+# The reason parse_reply gives when the reply itself has none.
+REASON_NOT_JSON = "the reply was not a JSON object with a category"
+REASON_NOT_LABEL = "the reply's category was not urgent, normal or ignore"
+REASON_MISSING = "the reply gave no reason"
 
 # First draft, to be tuned against the live accuracy test. Condensed from
 # data/priority_rubric.md.
@@ -196,4 +202,21 @@ def parse_reply(text: str) -> dict:
         ``"unknown"`` means the reply did not clearly state one label; it
         is never a guess.
     """
-    raise NotImplementedError
+    # Strict: only a reply that is exactly a JSON object counts. Anything
+    # else, fenced or wrapped in prose, gives "unknown" (allowed by rule 3).
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):  # RecursionError: deeply nested text
+        data = None
+    if not isinstance(data, dict) or "category" not in data:
+        return {"category": "unknown", "reason": REASON_NOT_JSON}
+
+    value = data["category"]
+    category = value.strip().lower() if isinstance(value, str) else None
+    if category not in LABELS:
+        return {"category": "unknown", "reason": REASON_NOT_LABEL}
+
+    reason = data.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        reason = REASON_MISSING
+    return {"category": category, "reason": reason.strip()}
