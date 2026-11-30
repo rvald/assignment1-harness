@@ -55,7 +55,7 @@ DEFAULT_MODELS = {
 # Calls go to OpenRouter, which fronts many providers behind one
 # OpenAI-compatible API. Model names carry the provider as a prefix
 # ("openai/gpt-6-luna"); https://openrouter.ai/models lists them.
-OPENROUTER_URL = "https://openrouter.ai/api/v1"
+OPENROUTER_URL = "https://api.openai.com/v1"
 
 # Reasoning effort requested from models that accept it (GPT-5 and GPT-6).
 # Override with CS329Z_REASONING_EFFORT.
@@ -170,7 +170,7 @@ def _load_env() -> None:
 _ledger_lock = threading.Lock()
 # Models that reject the temperature or reasoning_effort parameters, learned
 # from the provider's error the first time each is used.
-_NO_TEMPERATURE: set[str] = set()
+_NO_TEMPERATURE: set[str] = {"gpt-5.6-luna", "gpt-6-luna"}
 _NO_EFFORT: set[str] = set()
 
 
@@ -355,7 +355,7 @@ class LM:
             # pyrefly: ignore[missing-import]
             from openai import OpenAI
 
-            key = os.environ.get("OPENROUTER_API_KEY")
+            key = os.environ.get("OPENAI_API_KEY")
             if not key:
                 raise RuntimeError(
                     "OPENROUTER_API_KEY is not set. Copy .env.example to .env and add your key."
@@ -370,10 +370,10 @@ class LM:
         kwargs: dict = {
             "model": self.model,
             "messages": messages,
-            "max_tokens": self.max_tokens,
+            "max_completion_tokens": self.max_tokens,
             # OpenRouter extensions: the reasoning effort, and the request
             # that the response carry the cost of the call.
-            "extra_body": {"usage": {"include": True}},
+            "extra_body": {},
         }
         if self.model not in _NO_TEMPERATURE:
             kwargs["temperature"] = self.temperature
