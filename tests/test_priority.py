@@ -403,9 +403,14 @@ def check_result_deterministic(text, result):
         pytest.param("\n  " + REPLY + "  \n", "urgent", "deadline today", id="object_padded"),
         pytest.param("", "unknown", None, id="empty"),
         pytest.param("  \n\t ", "unknown", None, id="whitespace"),
-        pytest.param("null", "unknown", None, id="json_not_object"),
+        # A list containing "category" passes a check like `"category" in data`,
+        # so only a check that the value is an object rejects it.
+        pytest.param('["category"]', "unknown", None, id="json_not_object"),
         pytest.param("I'm sorry, I can't help with that.", "unknown", None, id="no_label_word"),
-        pytest.param("Reply urgently; it is abnormal and cannot be ignored.", "unknown", None, id="label_inside_word"),
+        # One label only, so a substring search finds exactly one and answers
+        # "normal". It sits after letters in "abnormal" and before letters in
+        # "normally", so each side of the whole-word check is needed.
+        pytest.param("It looks abnormal, but it can normally wait.", "unknown", None, id="label_inside_word"),
         pytest.param("Either urgent or normal.", None, None, id="several_label_words"),
         pytest.param("[" * 100_000, "unknown", None, id="deeply_nested"),
     ],
