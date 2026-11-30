@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Optional, cast
 
+from cs329z_hw1.llm import OutputTruncated
 from cs329z_hw1.types import Email, LMCallable, Message
 
 _STR_FIELDS = ("id", "thread_id", "from", "date", "subject", "body")
@@ -23,6 +24,15 @@ NO_BODY = "(no body)"
 REASON_NOT_JSON = "the reply was not a JSON object with a category"
 REASON_NOT_LABEL = "the reply's category was not urgent, normal or ignore"
 REASON_MISSING = "the reply gave no reason"
+
+# classify's second call: the first reply (or EMPTY_REPLY in place of a blank
+# one) as an assistant message, then RETRY_PROMPT as a user message. Both make
+# the messages differ from the first call's, so the disk cache is not hit.
+EMPTY_REPLY = "(empty reply)"
+RETRY_PROMPT = """\
+Your reply did not follow the required format. Reply again with only a JSON \
+object and no other text, keeping the reason to one short sentence:
+{"category": "<urgent, normal or ignore>", "reason": "<one sentence>"}"""
 
 # First draft, to be tuned against the live accuracy test. Condensed from
 # data/priority_rubric.md.
@@ -252,4 +262,35 @@ def classify(email: Email, lm: LMCallable) -> dict:
         result equals ``parse_reply`` of such a reply; otherwise
         ``category`` is ``"unknown"``.
     """
-    raise NotImplementedError
+    problem = validate_email(email)
+    if problem is not None:
+        return {"category": "unknown", "reason": problem}
+
+    messages = build_messages(email)
+    reply, failure = _ask(lm, messages)
+    if failure is not None:
+        return failure
+    result = parse_reply(reply)
+    if result["category"] != "unknown":
+        return result
+
+    retry = messages + [
+        {"role": "assistant", "content": reply if reply.strip() else EMPTY_REPLY},
+        {"role": "user", "content": RETRY_PROMPT},
+    ]
+    reply, failure = _ask(lm, retry)
+    if failure is not None:
+        return failure
+    return parse_reply(reply)
+
+
+def _ask(lm: LMCallable, messages: list[Message]) -> tuple[str, Optional[dict]]:
+    """Calls ``lm`` once. Returns ``(reply, None)``, where a truncated reply
+    counts as a reply, or ``("", result)`` with an "unknown" result if the
+    call raised any other Exception."""
+    try:
+        return lm(messages), None
+    except OutputTruncated as exc:
+        return exc.text, None
+    except Exception as exc:  # never raise: budget, missing key, network, ...
+        return "", {"category": "unknown", "reason": f"the model call failed: {type(exc).__name__}: {exc}"}
