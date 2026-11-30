@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Optional, cast
 
-from cs329z_hw1.types import Email, Message
+from cs329z_hw1.types import Email, LMCallable, Message
 
 _STR_FIELDS = ("id", "thread_id", "from", "date", "subject", "body")
 _REQUIRED_KEYS = _STR_FIELDS + ("reply_to", "to")
@@ -220,3 +220,36 @@ def parse_reply(text: str) -> dict:
     if not isinstance(reason, str) or not reason.strip():
         reason = REASON_MISSING
     return {"category": category, "reason": reason.strip()}
+
+
+def classify(email: Email, lm: LMCallable) -> dict:
+    """Classifies one email for its recipient as urgent, normal or ignore.
+
+    Its only effect is calling ``lm``: at most twice, never with equal
+    messages twice in one ``classify``, and with messages that depend only
+    on ``email`` and the replies to earlier calls in this ``classify``.
+    Never raises ``Exception`` (a ``BaseException`` such as
+    ``KeyboardInterrupt`` may pass through). Does not modify ``email`` and
+    keeps no state between calls, so concurrent calls are safe if ``lm`` is.
+
+    Args:
+        email: Any value. Only a value that ``validate_email`` accepts is
+            classified.
+        lm: Takes a list of ``{"role", "content"}`` messages and returns a
+            str or raises.
+
+    Returns:
+        A new dict with exactly the keys ``category`` and ``reason``.
+        ``category`` is ``"urgent"``, ``"normal"``, ``"ignore"`` or
+        ``"unknown"``, and ``reason`` is a str with non-whitespace text.
+
+        A reply is a str that ``lm`` returned during this ``classify``, or
+        the ``text`` of an ``OutputTruncated`` it raised. A reply states a
+        label if ``parse_reply`` gives that label for it.
+
+        ``lm`` is called at least once if ``validate_email`` accepts
+        ``email``, and never otherwise. If some reply states a label, the
+        result equals ``parse_reply`` of such a reply; otherwise
+        ``category`` is ``"unknown"``.
+    """
+    raise NotImplementedError
