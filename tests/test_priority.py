@@ -15,6 +15,7 @@ from cs329z_hw1.pipelines.priority import (
     NO_RECIPIENTS,
     NO_SUBJECT,
     build_messages,
+    parse_reply,
     validate_email,
 )
 from tests.conftest import eval_slice
@@ -181,7 +182,9 @@ def test_validate_does_not_modify_email():
 # partition on to: length 0, length 1, length > 1
 # partition on reply_to: None, "", non-empty str
 # partition on extra keys: none, some
-# partition on subject/body text: contains { } %, does not  (glass box)
+# partition on subject/body text: contains { } %, does not
+#   (glass box, from the implementation rather than the spec: building the
+#   message with str.format or % would break on these characters)
 #
 # VALID covers one subdomain of every partition. Each other case changes one
 # thing from VALID to cover one more subdomain, so a failure points at that
@@ -295,6 +298,125 @@ def test_build_messages(email):
     check_reply_status_matters(email, user)
     check_ignored_fields(email, messages)
     check_deterministic(email, messages)
+
+
+# ----------------------------------------------------------- parse_reply ---
+# Testing strategy
+#
+# partition on text form: "", only whitespace, JSON object, JSON value that is
+#   not an object, non-blank text that is not JSON
+# partition on "category" key: text is not a JSON object, absent, present
+# partition on "category" value: no "category" key, non-str, "", str that is
+#   not a label, label exactly, label in another case without surrounding
+#   whitespace, label with surrounding whitespace
+# partition on "reason": category is not a label, absent, non-str, "", only
+#   whitespace, text with surrounding whitespace, text without it
+# partition on keys other than category and reason: text is not a JSON
+#   object, none, some
+# partition on whitespace around a JSON object: text is not a JSON object,
+#   none, some
+# partition on label words in text (whole word, any case): none, only inside
+#   longer words, one distinct label, more than one distinct label
+# partition on a "category" label and label words in text (they interact,
+#   because the "category" key is read before any search for label words):
+#   no "category" label, a "category" label and a literal label word in the
+#   text, a "category" label but no literal label word (JSON escapes)
+# partition on output category: urgent, normal, ignore, unknown
+# partition on bracket nesting depth: below the recursion limit, past it
+#   (glass box, from the implementation rather than the spec: on deep nesting
+#   json.loads raises RecursionError, which is not a ValueError)
+#
+# What parse_reply promises, in order:
+#   1. If the text is a JSON object with a "category" key, that key decides:
+#      a label (any case, surrounding whitespace ignored) gives that label,
+#      with the object's "reason" stripped if it has text; any other value
+#      gives "unknown".
+#   2. Otherwise, text with no label word (whole word, any case) gives
+#      "unknown".
+#   3. Any other text may give any category.
+# A label is urgent, normal or ignore. The result is always a dict with
+# exactly "category" and "reason", and "reason" always has text.
+#
+# REPLY covers one subdomain of every partition. Each other case changes one
+# thing from REPLY to cover one more subdomain. Each case gives the expected
+# category and reason. A category of None means any category passes (point 3
+# above); a reason of None means any non-blank str passes.
+
+REPLY = '{"category": "urgent", "reason": "deadline today"}'
+
+
+def check_result_shape(result):
+    """A dict with exactly category and reason, category one of the four
+    values, reason a str with non-whitespace text."""
+    assert isinstance(result, dict) and set(result) == {"category", "reason"}, (
+        f"expected a dict with exactly 'category' and 'reason', got {result!r}"
+    )
+    assert result["category"] in CATEGORIES, f"category must be one of {CATEGORIES}, got {result['category']!r}"
+    assert isinstance(result["reason"], str) and result["reason"].strip(), (
+        f"reason must be a non-blank str, got {result['reason']!r}"
+    )
+
+
+def check_category(result, category):
+    """The expected category; None means any of the four passes."""
+    if category is not None:
+        assert result["category"] == category, f"expected category {category!r}, got {result['category']!r}"
+
+
+def check_reason(result, reason):
+    """The object's reason, stripped, when it has text; None means any
+    non-blank str."""
+    if reason is not None:
+        assert result["reason"] == reason, f"expected reason {reason!r}, got {result['reason']!r}"
+
+
+def check_result_deterministic(text, result):
+    """Equal text gives an equal result, in a new dict."""
+    again = parse_reply(text)
+    assert again == result, "parse_reply should be deterministic"
+    assert again is not result, "each call should return a new dict"
+
+
+@pytest.mark.parametrize(
+    "text, category, reason",
+    [
+        pytest.param(REPLY, "urgent", "deadline today", id="json"),
+        pytest.param('{"category": "normal", "reason": "deadline today"}', "normal", "deadline today", id="category_normal"),
+        pytest.param('{"category": "ignore", "reason": "deadline today"}', "ignore", "deadline today", id="category_ignore"),
+        pytest.param('{"category": "URGENT", "reason": "deadline today"}', "urgent", "deadline today", id="category_upper"),
+        pytest.param(r'{"category": " urgent\n", "reason": "deadline today"}', "urgent", "deadline today", id="category_padded"),
+        # The value decodes to "urgent", but the text has no literal label
+        # word, so the "category" key must be read before searching for words.
+        pytest.param(r'{"category": "\u0075rgent", "reason": "deadline today"}', "urgent", "deadline today", id="category_escaped"),
+        # The text has the label word "urgent", but the "category" value is
+        # not a label, so the result is "unknown", not "urgent".
+        pytest.param('{"category": "not urgent", "reason": "deadline today"}', "unknown", None, id="category_not_label"),
+        pytest.param('{"category": "", "reason": "deadline today"}', "unknown", None, id="category_empty"),
+        pytest.param('{"category": null, "reason": "deadline today"}', "unknown", None, id="category_not_str"),
+        pytest.param('{"priority": "high", "reason": "deadline today"}', "unknown", None, id="category_key_absent"),
+        pytest.param('{"category": "urgent"}', "urgent", None, id="reason_absent"),
+        pytest.param('{"category": "urgent", "reason": 5}', "urgent", None, id="reason_not_str"),
+        pytest.param('{"category": "urgent", "reason": ""}', "urgent", None, id="reason_empty"),
+        pytest.param(r'{"category": "urgent", "reason": " \n "}', "urgent", None, id="reason_whitespace"),
+        pytest.param(r'{"category": "urgent", "reason": "  deadline today\n"}', "urgent", "deadline today", id="reason_padded"),
+        pytest.param('{"category": "urgent", "reason": "deadline today", "confidence": 0.9}', "urgent", "deadline today", id="extra_key"),
+        pytest.param("\n  " + REPLY + "  \n", "urgent", "deadline today", id="object_padded"),
+        pytest.param("", "unknown", None, id="empty"),
+        pytest.param("  \n\t ", "unknown", None, id="whitespace"),
+        pytest.param("null", "unknown", None, id="json_not_object"),
+        pytest.param("I'm sorry, I can't help with that.", "unknown", None, id="no_label_word"),
+        pytest.param("Reply urgently; it is abnormal and cannot be ignored.", "unknown", None, id="label_inside_word"),
+        pytest.param("Either urgent or normal.", None, None, id="several_label_words"),
+        pytest.param("[" * 100_000, "unknown", None, id="deeply_nested"),
+    ],
+)
+def test_parse_reply(text, category, reason):
+    result = parse_reply(text)
+
+    check_result_shape(result)
+    check_category(result, category)
+    check_reason(result, reason)
+    check_result_deterministic(text, result)
 
 
 # ------------------------------------------------------------------ live ---
