@@ -8,13 +8,14 @@ from concurrent.futures import ThreadPoolExecutor
 # pyrefly: ignore[missing-import]
 import pytest
 
-from cs329z_hw1.llm import ScriptedLM
+from cs329z_hw1.llm import OutputTruncated, ScriptedLM
 from cs329z_hw1 import adapters
 from cs329z_hw1.pipelines.priority import (
     NO_BODY,
     NO_RECIPIENTS,
     NO_SUBJECT,
     build_messages,
+    classify,
     parse_reply,
     validate_email,
 )
@@ -422,6 +423,118 @@ def test_parse_reply(text, category, reason):
     check_category(result, category)
     check_reason(result, reason)
     check_result_deterministic(text, result)
+
+
+# -------------------------------------------------------------- classify ---
+# Testing strategy for classify
+#
+# The contract: classify calls lm at least once if validate_email accepts the
+# email and never otherwise, at most twice, never with equal messages twice,
+# and with messages that depend only on the email and earlier replies. A reply
+# is a str lm returns, or the text of an OutputTruncated it raises; a reply
+# states a label if parse_reply gives a label for it. If some reply states a
+# label, the result equals parse_reply of such a reply; otherwise the category
+# is "unknown". Whether a second call happens is not promised, so each case
+# states a category only where it holds either way, and None otherwise.
+#
+# partition on email: accepted by validate_email, a dict validate_email rejects, not a dict
+# partition on the first call: none made, returns a str, raises OutputTruncated, raises another Exception
+# partition on the first reply: does not apply, states a label, empty, non-empty and states no label
+# partition on the second script entry: equal to the first, differs and states a label,
+#     differs and states no label, differs and raises an Exception
+#
+# The base case (VALID, script [LABELLED]) covers one subdomain of every
+# partition. Each other case changes one input from the base to cover one
+# more subdomain. The script is replayed with repeat_last=True, so a call
+# past its end gets the last entry again.
+
+LABELLED = '{"category": "urgent", "reason": "deadline today"}'
+# parse_reply gives "unknown" for this (its "category" value is not a label),
+# although the text contains "urgent" as a whole word.
+NO_LABEL = '{"category": "not urgent", "reason": "deadline today"}'
+
+
+def raising(exc):
+    """A script entry whose model call raises ``exc``."""
+
+    def entry(messages):
+        raise exc
+
+    return entry
+
+
+def truncated(text):
+    """A script entry whose model call raises OutputTruncated with ``text``."""
+    return raising(OutputTruncated(text, model="scripted", max_tokens=100, output_tokens=100))
+
+
+def check_calls(lm, called):
+    """Once or twice for an email validate_email accepts, never otherwise."""
+    n = len(lm.calls)
+    if called:
+        assert 1 <= n <= 2, f"expected 1 or 2 model calls, got {n}"
+    else:
+        assert n == 0, f"expected no model call for an invalid email, got {n}"
+
+
+def check_distinct_messages(lm):
+    """No two calls send equal messages."""
+    for i, first in enumerate(lm.calls):
+        for j in range(i + 1, len(lm.calls)):
+            assert lm.calls[j] != first, f"model calls {i} and {j} sent equal messages"
+
+
+def check_email_unchanged(email, before):
+    """The email is not modified."""
+    assert email == before, f"classify changed the email: {before!r} became {email!r}"
+
+
+def check_repeatable(email, script, lm, result):
+    """An equal email and equal replies give equal messages, and the result
+    is a new dict."""
+    again = ScriptedLM(script, repeat_last=True)
+    second = classify(copy.deepcopy(email), again)
+    assert again.calls == lm.calls, "equal email and replies should give equal messages"
+    assert second is not result, "each call should return a new dict"
+
+
+@pytest.mark.parametrize(
+    "email, script, called, category, reason",
+    [
+        pytest.param(VALID, [LABELLED], True, "urgent", "deadline today", id="base"),
+        # Blank subject and body: build_messages would accept it and use
+        # placeholders, so only validation keeps it from the model.
+        pytest.param(dict(VALID, subject="", body=" \n"), [LABELLED], False, "unknown", None, id="email_rejected"),
+        pytest.param(None, [LABELLED], False, "unknown", None, id="email_not_dict"),
+        pytest.param(VALID, [""], True, "unknown", None, id="reply_empty"),
+        # Contains "urgent" as a whole word, so a word search would guess it.
+        pytest.param(VALID, [NO_LABEL], True, "unknown", None, id="reply_no_label"),
+        pytest.param(VALID, [truncated(LABELLED)], True, "urgent", "deadline today", id="truncated"),
+        # Not a RuntimeError, unlike every exception defined in llm.py.
+        pytest.param(VALID, [raising(ConnectionError("network down"))], True, "unknown", None, id="raises"),
+        # The first reply states a label, so the result is that label even if
+        # a second call gets a reply with none.
+        pytest.param(VALID, [LABELLED, NO_LABEL], True, "urgent", "deadline today", id="label_then_no_label"),
+        # Only a second call would see the label, and it is not promised.
+        pytest.param(VALID, [NO_LABEL, LABELLED], True, None, None, id="no_label_then_label"),
+        pytest.param(
+            VALID, [NO_LABEL, raising(ConnectionError("network down"))], True, "unknown", None,
+            id="no_label_then_raises",
+        ),
+    ],
+)
+def test_classify(email, script, called, category, reason):
+    before = copy.deepcopy(email)
+    lm = ScriptedLM(script, repeat_last=True)
+    result = classify(email, lm)
+
+    check_result_shape(result)
+    check_calls(lm, called)
+    check_distinct_messages(lm)
+    check_category(result, category)
+    check_reason(result, reason)
+    check_email_unchanged(email, before)
+    check_repeatable(before, script, lm, result)
 
 
 # ------------------------------------------------------------------ live ---
