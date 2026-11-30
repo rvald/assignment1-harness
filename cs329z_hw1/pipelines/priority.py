@@ -9,6 +9,10 @@ from cs329z_hw1.types import Email, Message
 _STR_FIELDS = ("id", "thread_id", "from", "date", "subject", "body")
 _REQUIRED_KEYS = _STR_FIELDS + ("reply_to", "to")
 
+# The labels the model may choose. parse_reply adds "unknown" for a reply
+# that states none of them.
+LABELS = ("urgent", "normal", "ignore")
+
 # Shown in the user message in place of a field that has nothing in it.
 NO_RECIPIENTS = "(no recipients)"
 NO_SUBJECT = "(no subject)"
@@ -156,3 +160,40 @@ def build_messages(email: Email) -> list[Message]:
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": user},
     ]
+
+
+def parse_reply(text: str) -> dict:
+    """Turns the model's reply into a priority result.
+
+    Pure and total: makes no model call, does no I/O, gives equal results
+    for equal text, and never raises for a str.
+
+    Args:
+        text: The model's reply, any str, including empty or very long
+            text. The result for any other type is undefined.
+
+    Returns:
+        A new dict with exactly the keys ``category`` and ``reason``.
+        ``category`` is one of ``"urgent"``, ``"normal"``, ``"ignore"`` or
+        ``"unknown"``. ``reason`` is a str with non-whitespace text.
+
+        The first rule that applies decides ``category``:
+
+        1. ``text`` as a whole (surrounding whitespace allowed) is a JSON
+           object with a ``"category"`` key:
+
+           * If the value is a str that, after ``strip()`` and ``lower()``,
+             is ``urgent``, ``normal`` or ``ignore``, that label.
+             ``reason`` is the object's ``"reason"`` stripped, if that is a
+             str with non-whitespace text, otherwise a fixed fallback.
+           * Otherwise ``"unknown"``.
+
+        2. ``text`` contains none of ``urgent``, ``normal`` or ``ignore``
+           as a whole word, in any case: ``"unknown"``.
+        3. Any other text: a label or ``"unknown"``. Which one is not
+           promised and may change.
+
+        ``"unknown"`` means the reply did not clearly state one label; it
+        is never a guess.
+    """
+    raise NotImplementedError
