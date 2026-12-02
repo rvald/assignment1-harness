@@ -32,8 +32,11 @@ Write the digest in plain text:
 - First a line "Urgent:", then one short line per urgent item that names the \
 company, project or site it is about, exactly as the email writes it, and says \
 what is needed. If there is no urgent item, write "Urgent: none".
-- Then a line "Also today:", and a brief summary of the other items, grouping \
-similar ones. Keep names as the emails write them; leave out minor details.
+- Then a line "Also today:", and a brief summary of the other work items, \
+grouping similar ones. Keep names as the emails write them; leave out minor \
+details. Leave out social events, company-wide announcements and newsletters \
+entirely, without naming them, and do not end with a catch-all list of the \
+remaining subjects.
 - Use only what the emails say. No greeting, no preamble, no sign-off.
 - At most {TARGET_WORDS} words in total. This limit is strict."""
 
