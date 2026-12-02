@@ -39,6 +39,7 @@ from cs329z_hw1.types import (
     ToolCall,
     ToolSpec,
 )
+from cs329z_hw1.pipelines.digest import write_digest
 from cs329z_hw1.pipelines.priority import classify
 
 # ======================================================================
@@ -80,7 +81,7 @@ def run_daily_digest(emails: list[Email], lm: LMCallable) -> str:
       site that email is about; it contains no term listed for the gold
       ignore emails.
     """
-    raise NotImplementedError
+    return write_digest(emails, lm)
 
 
 def run_bm25_build(docs: list[str]) -> Any:
