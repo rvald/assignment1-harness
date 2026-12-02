@@ -128,8 +128,8 @@ def test_emails_are_not_modified():
 # partition on labels of accepted emails: does not apply (none accepted), no ignore, some ignore, all ignore
 # partition on urgent among kept emails: does not apply (none kept), none, some, all
 # partition on how classify labels: all on the first reply, some on its retry, some unknown
-# partition on threads: does not apply (fewer than 2 emails), all distinct, two kept emails share one,
-#     a kept and an ignore email share one
+# partition on threads: does not apply (fewer than 2 emails), all distinct, an urgent and a not-urgent
+#     kept email share one, a kept and an ignore email share one
 # partition on kept subjects: does not apply (none kept), all non-blank without { } or %, one blank,
 #     one with { } and % (which a str.format-based prompt would break on)
 # partition on accepted emails vs a classification pool of 8 threads: does not apply (none accepted),
@@ -191,7 +191,7 @@ def vary(**changes) -> tuple:
 
 
 MANY = [make_email(10 + i, f"Invoice {100 + i} needs a cost code", "Which code?") for i in range(20)]
-THREAD_REPLY = make_email(4, "Moving lunch to Friday", "Friday works better.", thread=2, reply_to=NORMAL["id"])
+THREAD_REPLY = make_email(4, "Crew dispatched, on site by 10", "We are on it.", thread=1, reply_to=URGENT["id"])
 THREAD_AD = make_email(5, "Pennyroyal raffle tickets", "Buy now!", thread=2, reply_to=NORMAL["id"])
 
 
@@ -304,20 +304,18 @@ def check_ignore_not_sent(fake, absent):
 
 
 def check_urgent_marked(emails, replies, summaries, kept, fake):
-    """Changing whether the first kept email is classified urgent changes
-    every summary request."""
-    if not kept:
-        return
-    first = kept[0]
-    was_urgent = label("urgent") in replies[first]
-    flipped = dict(replies, **{first: [label("normal" if was_urgent else "urgent")]})
-    _, _, other = run_digest(emails, flipped, summaries)
-    assert other.summary_requests, f"emails {kept} are kept, but the model got no summary request"
-    for i, (a, b) in enumerate(zip(fake.summary_requests, other.summary_requests)):
-        assert a != b, (
-            f"summary request {i} did not change when email {first} was classified "
-            f"{'normal' if was_urgent else 'urgent'} instead of {'urgent' if was_urgent else 'not urgent'}"
-        )
+    """Changing whether any one kept email is classified urgent changes every
+    summary request."""
+    for email_id in kept:
+        was_urgent = label("urgent") in replies[email_id]
+        flipped = dict(replies, **{email_id: [label("normal" if was_urgent else "urgent")]})
+        _, _, other = run_digest(emails, flipped, summaries)
+        assert other.summary_requests, f"emails {kept} are kept, but the model got no summary request"
+        for i, (a, b) in enumerate(zip(fake.summary_requests, other.summary_requests)):
+            assert a != b, (
+                f"summary request {i} did not change when email {email_id} was classified "
+                f"{'normal' if was_urgent else 'urgent'} instead of {'urgent' if was_urgent else 'not urgent'}"
+            )
 
 
 def check_call_bound(lm, n_valid):
@@ -366,8 +364,10 @@ def check_repeatable(emails, replies, summaries, lm, result):
         pytest.param(*vary(replies={NORMAL["id"]: [NO_LABEL, label("normal")]}), id="retry_label"),
         # Both of classify's replies state no label: "unknown", kept like normal.
         pytest.param(*vary(replies={NORMAL["id"]: [NO_LABEL]}), id="unknown"),
-        # The reply's subject does not contain the first email's subject, so
-        # keeping only the latest email of a thread drops "Lunch Thursday?".
+        # An urgent email and a normal reply in one thread. The reply's subject
+        # does not contain the first email's, so keeping only the latest email
+        # of a thread drops it; and marking only the thread as urgent hides
+        # whether the reply itself is classified urgent.
         pytest.param(
             *vary(
                 emails=[URGENT, NORMAL, IGNORE, THREAD_REPLY], replies={THREAD_REPLY["id"]: [label("normal")]},
@@ -393,8 +393,12 @@ def check_repeatable(emails, replies, summaries, lm, result):
             ),
             id="many",
         ),
-        # Double spaces: counting words with split(" ") would see more than the limit.
-        pytest.param(*vary(summaries=[WORDS_AT_LIMIT], expected=WORDS_AT_LIMIT), id="summary_max_words"),
+        # Double spaces: counting words with split(" ") would see more than the
+        # limit. The second reply (one word per line) is not usable, so code
+        # that wrongly retries must still return the first.
+        pytest.param(
+            *vary(summaries=[WORDS_AT_LIMIT, WORDS_OVER_LIMIT], expected=WORDS_AT_LIMIT), id="summary_max_words"
+        ),
         # One word per line: counting words with split(" ") would see one word.
         pytest.param(*vary(summaries=[WORDS_OVER_LIMIT, SUMMARY], expected=None), id="summary_over_limit"),
         pytest.param(*vary(summaries=["", SUMMARY], expected=None), id="summary_empty"),
