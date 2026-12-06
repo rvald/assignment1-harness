@@ -40,6 +40,7 @@ from cs329z_hw1.types import (
     ToolSpec,
 )
 from cs329z_hw1.pipelines.digest import write_digest
+from cs329z_hw1.pipelines.multi_hop_qa import MultiHopQA
 from cs329z_hw1.pipelines.priority import classify
 from cs329z_hw1.pipelines.retriever import BM25Index
 
@@ -142,7 +143,7 @@ def run_email_qa(
       contain an accepted answer, and the ``support`` of every correct
       answer includes at least one gold email.
     """
-    raise NotImplementedError
+    return MultiHopQA(lm, search).answer(question)
 
 
 # ======================================================================
