@@ -43,6 +43,7 @@ from cs329z_hw1.pipelines.digest import write_digest
 from cs329z_hw1.pipelines.multi_hop_qa import MultiHopQA
 from cs329z_hw1.pipelines.priority import classify
 from cs329z_hw1.pipelines.retriever import BM25Index
+from cs329z_hw1.pipelines.tool_registry import ToolRegistry
 
 # ======================================================================
 # Part 1: LLM pipelines
@@ -175,7 +176,8 @@ def run_tool_registry(tools: list[ToolSpec]) -> Any:
       ``fn(**args)``: status "ok", ``content == str(return value)``.
     * The registry keeps working after any of these outcomes.
     """
-    raise NotImplementedError
+    
+    return ToolRegistry(tools)
 
 
 def run_render_tools(schemas: list[dict]) -> str:
