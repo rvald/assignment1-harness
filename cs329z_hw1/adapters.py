@@ -43,6 +43,7 @@ from cs329z_hw1.pipelines.digest import write_digest
 from cs329z_hw1.pipelines.multi_hop_qa import MultiHopQA
 from cs329z_hw1.pipelines.priority import classify
 from cs329z_hw1.pipelines.retriever import BM25Index
+from cs329z_hw1.pipelines.tool_protocol import render_tools
 from cs329z_hw1.pipelines.tool_registry import ToolRegistry
 
 # ======================================================================
@@ -189,7 +190,7 @@ def run_render_tools(schemas: list[dict]) -> str:
     this text, the model must write a correct call for at least 18 of the 20
     requests in tests/fixtures/agent_protocol_requests.json.
     """
-    raise NotImplementedError
+    return render_tools(schemas)
 
 
 def run_parse_response(text: str) -> ParsedResponse:
