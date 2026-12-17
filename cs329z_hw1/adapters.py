@@ -43,8 +43,8 @@ from cs329z_hw1.pipelines.digest import write_digest
 from cs329z_hw1.pipelines.multi_hop_qa import MultiHopQA
 from cs329z_hw1.pipelines.priority import classify
 from cs329z_hw1.pipelines.retriever import BM25Index
-from cs329z_hw1.pipelines.tool_protocol import format_tool_call, parse_response, render_tools
-from cs329z_hw1.pipelines.tool_registry import ToolRegistry
+from cs329z_hw1.agent.tool_protocol import format_tool_call, parse_response, render_tools
+from cs329z_hw1.agent.tool_registry import ToolRegistry
 
 # ======================================================================
 # Part 1: LLM pipelines
