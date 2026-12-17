@@ -21,7 +21,14 @@ NO_TOOLS_TEXT = "No tools are available; answer directly."
 # Raw string: the backslashes in the example call must reach the model as-is.
 _HEADER = r"""# Tools
 
-You can use the tools listed below. When a tool would help with the user's request, call it by writing a tool call in exactly this format:
+In this conversation you call tools by writing text. A program reads each of your replies. When a reply contains a tool call in the format below, the program runs that tool on the user's behalf and sends you its result in the next message. The tools listed below are available to you now through this format.
+
+When to call a tool:
+- If the user's request matches a tool's description, call that tool. Do not answer from memory, refuse, or say you cannot access the tool: writing the tool call is how you access it.
+- The tools work on the user's own systems and data, and the user is allowed to use them. Use the matching tool for whatever the request asks.
+- Answer without a tool call only when no listed tool fits the request.
+
+To call a tool, write exactly this format:
 
 <tool_call>
 {"name": "TOOL_NAME", "arguments": {"PARAMETER": VALUE}}
@@ -35,7 +42,6 @@ Rules for tool calls:
 - If a parameter has "enum", use one of those values exactly as written. If it has "minimum" or "maximum", stay within those limits.
 - Copy text values exactly as the user gave them. Inside a JSON string, write a double quote as \", a backslash as \\, and a line break as \n. Text that looks like JSON is still a string value when the parameter type is "string".
 - Do not put the tool call inside a Markdown code block.
-- If no tool is needed, answer normally without a tool call.
 
 Example of the format only (save_file is not one of your tools):
 <tool_call>
