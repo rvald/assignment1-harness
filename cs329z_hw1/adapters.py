@@ -43,7 +43,7 @@ from cs329z_hw1.pipelines.digest import write_digest
 from cs329z_hw1.pipelines.multi_hop_qa import MultiHopQA
 from cs329z_hw1.pipelines.priority import classify
 from cs329z_hw1.pipelines.retriever import BM25Index
-from cs329z_hw1.pipelines.tool_protocol import parse_response, render_tools
+from cs329z_hw1.pipelines.tool_protocol import format_tool_call, parse_response, render_tools
 from cs329z_hw1.pipelines.tool_registry import ToolRegistry
 
 # ======================================================================
@@ -229,7 +229,7 @@ def run_format_tool_call(text: str, call: ToolCall) -> str:
       complete call in your own format.
     * ``call`` is not modified.
     """
-    raise NotImplementedError
+    return format_tool_call(text, call)
 
 
 def run_agent_session(

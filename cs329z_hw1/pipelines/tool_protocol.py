@@ -63,6 +63,23 @@ def render_tools(schemas: list[dict]) -> str:
     return f"{_HEADER}\n\n<tools>\n{tool_lines}\n</tools>"
 
 
+def format_tool_call(text: str, call: ToolCall) -> str:
+    """Write an assistant reply in this protocol: ``text`` stripped, then the
+    call as {"name": ..., "arguments": ...} between TOOL_CALL_OPEN and
+    TOOL_CALL_CLOSE.
+
+    parse_response(format_tool_call(text, call)) returns call.name, args
+    equal to call.args with their JSON types, and text.strip(). Arguments are
+    JSON-encoded, so any string value round-trips, including one that holds
+    a formatted call. ``text`` must not itself contain TOOL_CALL_OPEN.
+    ``call`` is not modified.
+    """
+    body = json.dumps({"name": call.name, "arguments": call.args}, ensure_ascii=False)
+    block = f"{TOOL_CALL_OPEN}\n{body}\n{TOOL_CALL_CLOSE}"
+    text = text.strip()
+    return f"{text}\n{block}" if text else block
+
+
 # strict=False accepts raw line breaks inside JSON strings, a common model slip.
 _DECODER = json.JSONDecoder(strict=False)
 # A Markdown fence the model wrapped around the call, despite being told not to.
