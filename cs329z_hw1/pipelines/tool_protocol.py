@@ -9,6 +9,9 @@ format; the parser and formatter for the same format live here too.
 from __future__ import annotations
 
 import json
+import re
+
+from cs329z_hw1.types import ParsedResponse, ToolCall
 
 TOOL_CALL_OPEN = "<tool_call>"
 TOOL_CALL_CLOSE = "</tool_call>"
@@ -58,3 +61,110 @@ def render_tools(schemas: list[dict]) -> str:
         return NO_TOOLS_TEXT
     tool_lines = "\n".join(json.dumps(schema, ensure_ascii=False) for schema in schemas)
     return f"{_HEADER}\n\n<tools>\n{tool_lines}\n</tools>"
+
+
+# strict=False accepts raw line breaks inside JSON strings, a common model slip.
+_DECODER = json.JSONDecoder(strict=False)
+# A Markdown fence the model wrapped around the call, despite being told not to.
+_FENCE_BEFORE = re.compile(r"```[\w-]*\s*$")
+_FENCE_AFTER = re.compile(r"^\s*```")
+
+_FORMAT_HINT = (
+    f'Write exactly one call as {TOOL_CALL_OPEN}{{"name": "TOOL_NAME", '
+    f'"arguments": {{...}}}}{TOOL_CALL_CLOSE}.'
+)
+
+
+def parse_response(reply: str) -> ParsedResponse:
+    """Split one model reply into its text and at most one tool call.
+
+    The call starts at the first TOOL_CALL_OPEN. Its JSON object is read with
+    a JSON decoder, not by searching for TOOL_CALL_CLOSE, so an argument may
+    itself contain a complete formatted call. After the object comes
+    TOOL_CALL_CLOSE, or the end of the reply (a missing or cut-off end marker
+    still gives the complete call).
+
+    Returns ParsedResponse(text, tool_call, error):
+    * no TOOL_CALL_OPEN: the whole reply is text; tool_call and error None.
+    * one well-formed call: text is the reply without the call, stripped;
+      error None.
+    * malformed JSON (including a reply cut inside the call), a JSON value
+      that is not {"name": str, "arguments": object}, unexpected text before
+      the end marker, or a second call: tool_call None and error a non-empty
+      message the model can act on.
+    Never raises.
+    """
+    try:
+        return _parse(reply)
+    except Exception as exc:  # last resort: report, never raise
+        text = reply.strip() if isinstance(reply, str) else ""
+        return ParsedResponse(text=text, error=f"Could not parse the reply ({type(exc).__name__}: {exc}).")
+
+
+def _parse(reply: str) -> ParsedResponse:
+    if not isinstance(reply, str):
+        return ParsedResponse(text="", error="The reply is not a string.")
+
+    start = reply.find(TOOL_CALL_OPEN)
+    if start == -1:
+        return ParsedResponse(text=reply.strip())
+    before = reply[:start]
+
+    # Let the decoder find where the call's JSON ends.
+    pos = _skip_whitespace(reply, start + len(TOOL_CALL_OPEN))
+    try:
+        obj, end = _DECODER.raw_decode(reply, pos)
+    except json.JSONDecodeError as exc:
+        return _error(before, f"The tool call is not complete, valid JSON ({exc.msg}). {_FORMAT_HINT}")
+
+    call, problem = _to_call(obj)
+    if call is None:
+        return _error(before, f"{problem} {_FORMAT_HINT}")
+
+    rest = reply[end:].lstrip()
+    if rest.startswith(TOOL_CALL_CLOSE):
+        after = rest[len(TOOL_CALL_CLOSE):]
+    elif TOOL_CALL_CLOSE.startswith(rest):  # end marker missing or cut off
+        after = ""
+    else:
+        return _error(before, f"Unexpected text after the tool call's JSON; end the call with {TOOL_CALL_CLOSE}.")
+
+    if TOOL_CALL_OPEN in after:
+        return _error(before, f"The reply contains more than one tool call. {_FORMAT_HINT}")
+
+    if _FENCE_BEFORE.search(before) and _FENCE_AFTER.match(after):
+        before = _FENCE_BEFORE.sub("", before)
+        after = _FENCE_AFTER.sub("", after)
+    return ParsedResponse(text=_join(before, after), tool_call=call)
+
+
+def _to_call(obj: object) -> tuple[ToolCall | None, str]:
+    """The ToolCall in a decoded JSON value, or None and the reason."""
+    if not isinstance(obj, dict):
+        return None, 'The tool call must be a JSON object with "name" and "arguments".'
+    name = obj.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return None, 'The tool call needs a "name" string.'
+    args = obj.get("arguments", {})
+    if isinstance(args, str):  # arguments sent as a JSON-encoded string
+        try:
+            args = json.loads(args)
+        except json.JSONDecodeError:
+            pass
+    if not isinstance(args, dict):
+        return None, '"arguments" must be a JSON object.'
+    return ToolCall(name=name, args=args), ""
+
+
+def _skip_whitespace(text: str, pos: int) -> int:
+    while pos < len(text) and text[pos].isspace():
+        pos += 1
+    return pos
+
+
+def _join(before: str, after: str) -> str:
+    return "\n".join(part for part in (before.strip(), after.strip()) if part)
+
+
+def _error(before: str, message: str) -> ParsedResponse:
+    return ParsedResponse(text=before.strip(), error=message)

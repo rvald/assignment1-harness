@@ -43,7 +43,7 @@ from cs329z_hw1.pipelines.digest import write_digest
 from cs329z_hw1.pipelines.multi_hop_qa import MultiHopQA
 from cs329z_hw1.pipelines.priority import classify
 from cs329z_hw1.pipelines.retriever import BM25Index
-from cs329z_hw1.pipelines.tool_protocol import render_tools
+from cs329z_hw1.pipelines.tool_protocol import parse_response, render_tools
 from cs329z_hw1.pipelines.tool_registry import ToolRegistry
 
 # ======================================================================
@@ -210,7 +210,7 @@ def run_parse_response(text: str) -> ParsedResponse:
       is exactly the original call, never a different one. If the cut is
       inside the arguments, ``tool_call`` is None and ``error`` is set.
     """
-    raise NotImplementedError
+    return parse_response(text)
 
 
 def run_format_tool_call(text: str, call: ToolCall) -> str:
