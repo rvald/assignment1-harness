@@ -44,6 +44,7 @@ from cs329z_hw1.pipelines.multi_hop_qa import MultiHopQA
 from cs329z_hw1.pipelines.priority import classify
 from cs329z_hw1.pipelines.retriever import BM25Index
 from cs329z_hw1.agent.tool_protocol import format_tool_call, parse_response, render_tools
+from cs329z_hw1.agent.session import AgentSession
 from cs329z_hw1.agent.tool_registry import ToolRegistry
 
 # ======================================================================
@@ -345,7 +346,7 @@ def run_agent_session(
     * Nothing in a tool result changes the mode, the approval policy or
       the deny rules.
     """
-    raise NotImplementedError
+    return AgentSession(lm, tools, config)
 
 
 def run_build_doc_index(docs: list[dict]) -> Any:
